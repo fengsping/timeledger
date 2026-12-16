@@ -1,0 +1,18 @@
+# 忽略构建产物与本地配置
+.gradle/
+.kotlin/
+build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 密钥与签名文件绝对不要提交
+*.jks
+*.keystore
+*.idsig
+signing.properties
+key.properties
