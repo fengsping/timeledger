@@ -4,10 +4,6 @@
 
 **全部代码由 AI 生成**，人类只负责提需求、验收和挑毛病。仓库里没有一行是手敲的历史遗留代码。
 
-## 关键词（Topics）
-
-`android` · `kotlin` · `jetpack-compose` · `material3` · `time-tracker` · `work-hours` · `overtime-tracker` · `salary-calculator` · `work-calendar` · `local-first` · `offline-first` · `data-privacy` · `gpl-3.0`
-
 ## 功能
 
 - 日历视图按月浏览，工作日 / 休息日 / 法定节假日自动着色（内置 2025–2026 年节假日表）
