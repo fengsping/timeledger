@@ -2,16 +2,18 @@
 
 [中文](README.md) · **English**
 
-Track daily work hours in a calendar and estimate salary by hourly rate and multipliers. Local-only Android app built with Kotlin and Jetpack Compose, no permissions required.
+Track daily work hours in a calendar and estimate salary by hourly rate and multipliers. Local-only Android app built with Kotlin and Jetpack Compose; the only network access is checking for updates.
 
 **Entirely AI-generated code.** Humans only provide requirements, acceptance criteria, and feedback. No line here is hand-written legacy code.
 
 ## Features
 
-- Month-view calendar that colors workdays / rest days / statutory holidays (built-in 2025–2026 holiday table)
+- Month-view calendar that colors workdays / rest days / statutory holidays (built-in 2026–2027 holiday table)
 - Multiple records per day: enter start and end times, or the duration directly; the two cross-check each other
 - Salary = hourly rate × type multiplier (three customizable tiers: workday / rest day / holiday); wage calculation can be turned off entirely
 - Statistics page: monthly working days, total and per-type hours, estimated pay, with a daily hours bar chart
+- Export data to a JSON backup, or restore records (and pay settings) from a backup file
+- Check for updates from the About page; a first-launch notice covers the app's purpose, open-source license, local-only storage, and data-loss disclaimer
 - Dark / light theme follows the system
 - Bilingual Chinese / English, manually switchable in settings or follow system
 
