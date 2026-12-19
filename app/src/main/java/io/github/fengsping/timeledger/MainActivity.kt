@@ -4,13 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fengsping.timeledger.ui.CalendarScreen
 import io.github.fengsping.timeledger.ui.SettingsScreen
@@ -88,6 +92,12 @@ fun AppTheme(content: @Composable () -> Unit) {
 fun MainScaffold(vm: OvertimeViewModel) {
     var tab by remember { mutableStateOf(Tab.CALENDAR) }
     val str = LocalStrings.current
+    val introLoaded by vm.introLoaded.collectAsState()
+    val introShown by vm.introShown.collectAsState()
+
+    if (introLoaded && !introShown) {
+        IntroDialog(vm)
+    }
 
     Scaffold(
         bottomBar = {
@@ -111,4 +121,29 @@ fun MainScaffold(vm: OvertimeViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun IntroDialog(vm: OvertimeViewModel) {
+    val str = LocalStrings.current
+    val bullets = listOf(str.introPurpose, str.introLicense, str.introLocal, str.introDisclaimer)
+    AlertDialog(
+        onDismissRequest = { vm.markIntroSeen() },
+        title = { Text(str.introTitle) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                bullets.forEach {
+                    Text(
+                        "· $it",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { vm.markIntroSeen() }) {
+                Text(str.introAccept)
+            }
+        },
+    )
 }

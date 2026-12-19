@@ -1,6 +1,7 @@
 package io.github.fengsping.timeledger
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -11,11 +12,18 @@ import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore("overtime")
 
-/** DataStore 本地持久化：工作记录 + 设置，均以 JSON 字符串存储 */
+/** DataStore 本地持久化：加班记录 + 设置，均以 JSON 字符串存储 */
 class OvertimeStore(private val context: Context) {
     private val keyRecords = stringPreferencesKey("records")
     private val keySettings = stringPreferencesKey("settings")
     private val keyLang = stringPreferencesKey("lang")
+    private val keyIntroShown = booleanPreferencesKey("intro_shown")
+
+    suspend fun loadIntroShown(): Boolean = context.dataStore.data.first()[keyIntroShown] ?: false
+
+    suspend fun saveIntroShown() {
+        context.dataStore.edit { it[keyIntroShown] = true }
+    }
 
     suspend fun loadLang(): AppLang = AppLang.fromKey(context.dataStore.data.first()[keyLang])
 
