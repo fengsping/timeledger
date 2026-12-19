@@ -3,6 +3,8 @@ package io.github.fengsping.timeledger.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,39 +21,171 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fengsping.timeledger.AppLang
 import io.github.fengsping.timeledger.LocalStrings
+import io.github.fengsping.timeledger.OvertimeRecord
+import io.github.fengsping.timeledger.OvertimeType
 import io.github.fengsping.timeledger.OvertimeViewModel
 import io.github.fengsping.timeledger.RateConfig
 import io.github.fengsping.timeledger.Strings
+import io.github.fengsping.timeledger.UpdateState
 import io.github.fengsping.timeledger.fmtNum
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 
 private enum class SettingsPage { MAIN, WAGE, ABOUT }
+
+private const val REPO_URL = "https://github.com/fengsping/timeledger"
+private const val RELEASES_URL = "https://github.com/fengsping/timeledger/releases"
+
+@Composable
+private fun AboutAction(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun backupJson(records: List<OvertimeRecord>, settings: RateConfig): String {
+    val arr = JSONArray()
+    for (r in records) {
+        arr.put(
+            JSONObject().apply {
+                put("id", r.id)
+                put("date", r.date)
+                put("start", r.startMinute)
+                put("end", r.endMinute)
+                put("type", r.type.name)
+                put("note", r.note)
+                put("duration", r.durationMinute ?: JSONObject.NULL)
+            }
+        )
+    }
+    val cfg = JSONObject().apply {
+        put("enablePayCalc", settings.enablePayCalc)
+        put("useMultiplier", settings.useMultiplier)
+        put("hourlyRate", settings.hourlyRate)
+        put("multWeekday", settings.weekdayMultiplier)
+        put("multWeekend", settings.weekendMultiplier)
+        put("multHoliday", settings.holidayMultiplier)
+    }
+    return JSONObject().apply {
+        put("app", "timeledger")
+        put("version", 1)
+        put("settings", cfg)
+        put("records", arr)
+    }.toString()
+}
+
+private fun parseBackup(body: String): Pair<List<OvertimeRecord>, RateConfig?> {
+    val root = JSONObject(body)
+    val arr = if (root.has("records")) root.getJSONArray("records") else JSONArray(body)
+    val list = mutableListOf<OvertimeRecord>()
+    for (i in 0 until arr.length()) {
+        val o = arr.getJSONObject(i)
+        list.add(
+            OvertimeRecord(
+                id = o.optString("id", UUID.randomUUID().toString()),
+                date = o.getString("date"),
+                startMinute = o.getInt("start"),
+                endMinute = o.getInt("end"),
+                type = OvertimeType.fromName(o.optString("type", "WEEKDAY")),
+                note = o.optString("note", ""),
+                durationMinute = if (o.has("duration") && !o.isNull("duration")) o.getInt("duration") else null,
+            )
+        )
+    }
+    require(list.isNotEmpty()) { "empty backup" }
+    val cfg = if (root.has("settings")) {
+        val o = root.getJSONObject("settings")
+        RateConfig(
+            enablePayCalc = o.optBoolean("enablePayCalc", true),
+            useMultiplier = o.optBoolean("useMultiplier", true),
+            hourlyRate = o.optDouble("hourlyRate", 0.0),
+            weekdayMultiplier = o.optDouble("multWeekday", 1.5),
+            weekendMultiplier = o.optDouble("multWeekend", 2.0),
+            holidayMultiplier = o.optDouble("multHoliday", 3.0),
+        )
+    } else null
+    return list to cfg
+}
+
+private fun backupFileName(): String {
+    val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()).format(Date())
+    return "timeledger-backup-$stamp.json"
+}
 
 @Composable
 fun SettingsScreen(vm: OvertimeViewModel) {
@@ -66,7 +200,7 @@ fun SettingsScreen(vm: OvertimeViewModel) {
         )
 
         SettingsPage.WAGE -> WageSettingsPage(vm = vm, onBack = { page = SettingsPage.MAIN })
-        SettingsPage.ABOUT -> AboutPage(onBack = { page = SettingsPage.MAIN })
+        SettingsPage.ABOUT -> AboutPage(vm = vm, onBack = { page = SettingsPage.MAIN })
     }
 }
 
@@ -81,12 +215,54 @@ private fun SettingsMain(
     val lang by vm.lang.collectAsState()
     val str = LocalStrings.current
     val version = appVersion()
+    val context = LocalContext.current
+
+    var backupMsg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = backupJson(vm.records.value, vm.settings.value)
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter().use { it?.write(json) }
+                }.isSuccess
+            }
+            backupMsg = if (ok) str.exportDone else str.importFailed
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val body = context.contentResolver.openInputStream(uri)?.bufferedReader().use { it?.readText() } ?: ""
+                    parseBackup(body)
+                }
+            }
+            result.onSuccess { (records, cfg) ->
+                vm.importRecords(records)
+                if (cfg != null) vm.updateSettings(cfg)
+                backupMsg = str.importDone.format(records.size)
+            }.onFailure { backupMsg = str.importFailed }
+        }
+    }
 
     val wageSummary = when {
         !cfg.enablePayCalc -> str.wageSumOff
         cfg.hourlyRate <= 0 -> str.wageSumNoRate
         else -> str.wageSumRate(cfg.hourlyRate, cfg.useMultiplier)
     }
+
+    val langOptions = listOf(
+        AppLang.SYSTEM to str.langSystem,
+        AppLang.ZH to str.langChinese,
+        AppLang.EN to str.langEnglish,
+    )
+    var langExpanded by remember { mutableStateOf(false) }
+    val selectedLabel = langOptions.firstOrNull { it.first == lang }?.second ?: str.langSystem
 
     Scaffold(
         topBar = { CenterAlignedTopAppBar(title = { Text(str.settingsTitle) }) },
@@ -105,18 +281,58 @@ private fun SettingsMain(
                 onClick = onOpenWage,
             )
 
-            // 语言选择
+            // 语言选择（折叠下拉）
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    Text(
-                        str.language,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                    LangRow(str.langSystem, lang == AppLang.SYSTEM) { vm.setLang(AppLang.SYSTEM) }
-                    LangRow(str.langChinese, lang == AppLang.ZH) { vm.setLang(AppLang.ZH) }
-                    LangRow(str.langEnglish, lang == AppLang.EN) { vm.setLang(AppLang.EN) }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    ExposedDropdownMenuBox(
+                        expanded = langExpanded,
+                        onExpandedChange = { langExpanded = it },
+                    ) {
+                        TextField(
+                            value = selectedLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(str.language) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
+                            colors = TextFieldDefaults.colors(
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = langExpanded,
+                            onDismissRequest = { langExpanded = false },
+                        ) {
+                            langOptions.forEach { (l, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = { vm.setLang(l); langExpanded = false },
+                                )
+                            }
+                        }
+                    }
                 }
+            }
+
+            // 数据备份
+            Card(Modifier.fillMaxWidth()) {
+                Column {
+                    AboutAction(
+                        icon = Icons.Filled.FileUpload,
+                        title = str.exportData,
+                        subtitle = str.exportSubtitle,
+                    ) { exportLauncher.launch(backupFileName()) }
+                    HorizontalDivider()
+                    AboutAction(
+                        icon = Icons.Filled.FileDownload,
+                        title = str.importData,
+                        subtitle = str.importSubtitle,
+                    ) { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                }
+            }
+            backupMsg?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             }
 
             MenuCard(
@@ -126,20 +342,6 @@ private fun SettingsMain(
                 onClick = onOpenAbout,
             )
         }
-    }
-}
-
-@Composable
-private fun LangRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        RadioButton(selected = selected, onClick = onClick)
     }
 }
 
@@ -351,10 +553,19 @@ private val ossRepos = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AboutPage(onBack: () -> Unit) {
+private fun AboutPage(vm: OvertimeViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val str: Strings = LocalStrings.current
     val version = appVersion()
+    val updateState by vm.updateState.collectAsState()
+
+    val updateSubtitle = when (updateState) {
+        UpdateState.Idle -> str.checkUpdateSubtitle
+        UpdateState.Checking -> str.updateChecking
+        is UpdateState.UpToDate -> str.updateUpToDate.format((updateState as UpdateState.UpToDate).latest)
+        is UpdateState.Newer -> str.updateNewer.format((updateState as UpdateState.Newer).latest)
+        UpdateState.Failed -> str.updateFailed
+    }
 
     Scaffold(
         topBar = {
@@ -390,6 +601,38 @@ private fun AboutPage(onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            Card(Modifier.fillMaxWidth()) {
+                Column {
+                    AboutAction(
+                        icon = Icons.Filled.Code,
+                        title = str.sourceCode,
+                        subtitle = str.sourceCodeSubtitle,
+                    ) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))) }
+                    }
+                    HorizontalDivider()
+                    AboutAction(
+                        icon = Icons.Filled.SystemUpdate,
+                        title = str.checkUpdate,
+                        subtitle = updateSubtitle,
+                    ) {
+                        when (updateState) {
+                            is UpdateState.Newer, is UpdateState.UpToDate ->
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))) }
+                            else -> vm.checkUpdate()
+                        }
+                    }
+                    HorizontalDivider()
+                    AboutAction(
+                        icon = Icons.Filled.Star,
+                        title = str.starTitle,
+                        subtitle = str.starSubtitle,
+                    ) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))) }
+                    }
                 }
             }
 
