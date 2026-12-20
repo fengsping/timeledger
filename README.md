@@ -1,5 +1,7 @@
 # TimeLedger
 
+**中文** · [English](README-en.md)
+
 在日历里按天记录工作时长，按时薪与倍数估算工资。Android，Jetpack Compose + Material 3；仅联网检查更新，数据只存本地。
 
 **全部代码由 AI 生成**，人类只负责提需求、验收和挑毛病。仓库里没有一行是手敲的历史遗留代码。
