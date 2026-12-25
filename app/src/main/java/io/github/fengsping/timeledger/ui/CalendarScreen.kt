@@ -1,33 +1,36 @@
 package io.github.fengsping.timeledger.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,7 +50,6 @@ import io.github.fengsping.timeledger.OvertimeRecord
 import io.github.fengsping.timeledger.OvertimeType
 import io.github.fengsping.timeledger.OvertimeViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(vm: OvertimeViewModel) {
     val year by vm.year.collectAsState()
@@ -72,93 +74,64 @@ fun CalendarScreen(vm: OvertimeViewModel) {
         records.filter { it.date.startsWith(prefix) }.sumOf { it.pay(cfg) }
     }
 
-    Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text(str.appName) }) },
-    ) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { vm.goPrevMonth() }) {
-                    Icon(Icons.Filled.ChevronLeft, str.prevMonth)
-                }
-                Text(
-                    str.monthTitle(year, month),
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { vm.goNextMonth() }) {
-                    Icon(Icons.Filled.ChevronRight, str.nextMonth)
-                }
-            }
-            TextButton(
-                onClick = { vm.goToday() },
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) { Text(str.backToToday) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 28.dp)
+    ) {
+        // 标题行 + 月份切换
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScreenTitle(
+                title = str.monthTitle(year, month),
+                eyebrow = str.appName,
+                modifier = Modifier.weight(1f),
+            )
+            CircleIconButton(Icons.Filled.ChevronLeft, str.prevMonth) { vm.goPrevMonth() }
+            Spacer(Modifier.width(8.dp))
+            CircleIconButton(Icons.Filled.ChevronRight, str.nextMonth) { vm.goNextMonth() }
+        }
 
-            // 本月汇总卡片
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                ),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
+        Spacer(Modifier.height(10.dp))
+
+        FilledTonalButton(
+            onClick = { vm.goToday() },
+            shape = CircleShape,
+            modifier = Modifier.height(36.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
+        ) {
+            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(str.backToToday, style = MaterialTheme.typography.labelLarge)
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // 月度汇总
+        MonthHero(hours = monthHours, pay = monthPay.takeIf { cfg.enablePayCalc })
+
+        Spacer(Modifier.height(16.dp))
+
+        // 日历卡
+        SectionCard {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 14.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (w in 0..6) {
                         Text(
-                            str.monthWorked,
+                            str.weekdayHeader(w),
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Text(
-                            str.hours(monthHours),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
+                            color = if (w == 0 || w == 6)
+                                typeColor(OvertimeType.WEEKEND)
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (cfg.enablePayCalc) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                str.estWage,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            Text(
-                                str.money(monthPay),
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
                 }
-            }
-
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                for (w in 0..6) {
-                    Text(
-                        str.weekdayHeader(w),
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                Spacer(Modifier.height(6.dp))
                 for (row in 0 until cells / 7) {
                     Row(Modifier.fillMaxWidth()) {
                         for (col in 0 until 7) {
@@ -180,17 +153,11 @@ fun CalendarScreen(vm: OvertimeViewModel) {
                     }
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                LegendDot(Color(0xFF1E6FD9), str.typeLabel(OvertimeType.WEEKDAY))
-                LegendDot(Color(0xFFF57C00), str.typeLabel(OvertimeType.WEEKEND))
-                LegendDot(Color(0xFFD32F2F), str.typeLabel(OvertimeType.HOLIDAY))
-            }
         }
+
+        Spacer(Modifier.height(14.dp))
+
+        Legend()
     }
 
     detailDate?.let { iso ->
@@ -203,17 +170,82 @@ fun CalendarScreen(vm: OvertimeViewModel) {
     }
 }
 
+/** 顶部渐变汇总卡：大号小时数 + 工资胶囊 */
 @Composable
-fun LegendDot(color: Color, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).background(color, CircleShape))
-        Spacer(Modifier.width(4.dp))
-        Text(text, style = MaterialTheme.typography.labelSmall)
+private fun MonthHero(hours: Double, pay: Double?) {
+    val str = LocalStrings.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(30.dp))
+            .background(heroBrush())
+            .padding(horizontal = 22.dp, vertical = 20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    str.monthWorked,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        hoursValue(hours),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        " " + str.unitHours,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            }
+            if (pay != null) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                ) {
+                    Column(
+                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.End,
+                    ) {
+                        Text(
+                            str.estWage,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                        )
+                        Text(
+                            str.money(pay),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Legend() {
+    val str = LocalStrings.current
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LegendPill(typeColor(OvertimeType.WEEKDAY), str.typeLabel(OvertimeType.WEEKDAY))
+        LegendPill(typeColor(OvertimeType.WEEKEND), str.typeLabel(OvertimeType.WEEKEND))
+        LegendPill(typeColor(OvertimeType.HOLIDAY), str.typeLabel(OvertimeType.HOLIDAY))
     }
 }
 
 @Composable
-fun DayCell(
+private fun DayCell(
     enabled: Boolean,
     day: Int,
     year: Int,
@@ -223,56 +255,52 @@ fun DayCell(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
+    val hasRecords = records.isNotEmpty()
     val dateColor = when {
-        !enabled -> Color.Transparent
-        DateUtil.autoType(year, month, day) == OvertimeType.HOLIDAY -> Color(0xFFD32F2F)
-        DateUtil.isWeekend(year, month, day) -> Color(0xFFE5764A)
+        DateUtil.autoType(year, month, day) == OvertimeType.HOLIDAY -> typeColor(OvertimeType.HOLIDAY)
+        DateUtil.isWeekend(year, month, day) -> typeColor(OvertimeType.WEEKEND)
         else -> MaterialTheme.colorScheme.onSurface
     }
-    Column(
+    val bg = when {
+        !enabled -> Color.Transparent
+        isToday -> MaterialTheme.colorScheme.primary
+        hasRecords -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+        else -> Color.Transparent
+    }
+    Box(
         modifier = modifier
             .padding(2.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         if (enabled) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent),
-                contentAlignment = Alignment.Center,
-            ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     "$day",
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isToday || records.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = if (isToday || hasRecords) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isToday) MaterialTheme.colorScheme.onPrimary else dateColor,
                 )
-            }
-            Spacer(Modifier.height(2.dp))
-            Row(
-                Modifier.height(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                records.distinctBy { it.type }.take(3).forEach { r ->
-                    Box(
-                        Modifier
-                            .size(6.dp)
-                            .background(dotColor(r.type), CircleShape)
-                    )
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    Modifier.height(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    records.distinctBy { it.type }.take(3).forEach { r ->
+                        Box(
+                            Modifier
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isToday) Color.White.copy(alpha = 0.9f) else typeColor(r.type)
+                                )
+                        )
+                    }
                 }
             }
-        } else {
-            Spacer(Modifier.height(44.dp))
         }
     }
-}
-
-fun dotColor(type: OvertimeType): Color = when (type) {
-    OvertimeType.WEEKDAY -> Color(0xFF1E6FD9)
-    OvertimeType.WEEKEND -> Color(0xFFF57C00)
-    OvertimeType.HOLIDAY -> Color(0xFFD32F2F)
 }
