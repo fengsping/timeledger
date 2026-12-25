@@ -3,25 +3,39 @@ package io.github.fengsping.timeledger
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -29,19 +43,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fengsping.timeledger.ui.CalendarScreen
+import io.github.fengsping.timeledger.ui.IconBadge
 import io.github.fengsping.timeledger.ui.SettingsScreen
 import io.github.fengsping.timeledger.ui.StatsScreen
+import io.github.fengsping.timeledger.ui.TimeLedgerTheme
 
-enum class Tab(val icon: ImageVector) {
-    CALENDAR(Icons.Filled.CalendarMonth),
-    STATS(Icons.Filled.BarChart),
-    SETTINGS(Icons.Filled.Settings);
+enum class Tab(
+    val icon: ImageVector,
+    val outlined: ImageVector,
+) {
+    CALENDAR(Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    STATS(Icons.Filled.BarChart, Icons.Outlined.BarChart),
+    SETTINGS(Icons.Filled.Settings, Icons.Outlined.Settings);
 
     fun label(s: Strings): String = when (this) {
         CALENDAR -> s.tabCalendar
@@ -57,35 +83,12 @@ class MainActivity : ComponentActivity() {
             val vm: OvertimeViewModel = viewModel()
             val lang by vm.lang.collectAsState()
             CompositionLocalProvider(LocalStrings provides stringsFor(lang)) {
-                AppTheme {
+                TimeLedgerTheme {
                     MainScaffold(vm)
                 }
             }
         }
     }
-}
-
-@Composable
-fun AppTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    MaterialTheme(
-        colorScheme = if (dark) {
-            darkColorScheme(primary = Color(0xFF7FB5F2))
-        } else {
-            lightColorScheme(
-                primary = Color(0xFF1E6FD9),
-                onPrimary = Color.White,
-                primaryContainer = Color(0xFFD9E8FB),
-                onPrimaryContainer = Color(0xFF0C3C74),
-                background = Color(0xFFF5F7FB),
-                surface = Color(0xFFFFFFFF),
-                surfaceVariant = Color(0xFFE8EEF6),
-                onSurfaceVariant = Color(0xFF5A6675),
-                outline = Color(0xFFB7C4D4),
-            )
-        },
-        content = content,
-    )
 }
 
 @Composable
@@ -100,20 +103,14 @@ fun MainScaffold(vm: OvertimeViewModel) {
     }
 
     Scaffold(
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = { Icon(t.icon, contentDescription = t.label(str)) },
-                        label = { Text(t.label(str)) },
-                    )
-                }
-            }
-        }
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = { FloatingNavBar(tab) { tab = it } },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
             when (tab) {
                 Tab.CALENDAR -> CalendarScreen(vm)
                 Tab.STATS -> StatsScreen(vm)
@@ -123,27 +120,145 @@ fun MainScaffold(vm: OvertimeViewModel) {
     }
 }
 
+/** 悬浮胶囊底栏：选中项显示实心胶囊 */
+@Composable
+private fun FloatingNavBar(current: Tab, onSelect: (Tab) -> Unit) {
+    val str = LocalStrings.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        shape = RoundedCornerShape(30.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        shadowElevation = 10.dp,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Tab.entries.forEach { t ->
+                NavItem(
+                    tab = t,
+                    label = t.label(str),
+                    selected = current == t,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(t) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavItem(
+    tab: Tab,
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val bg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(220),
+        label = "navBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(220),
+        label = "navFg",
+    )
+    Column(
+        modifier
+            .height(50.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable {
+                if (!selected) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            if (selected) tab.icon else tab.outlined,
+            contentDescription = label,
+            tint = fg,
+            modifier = Modifier.size(21.dp),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 首次启动的使用声明：大圆角卡片式弹窗 */
 @Composable
 private fun IntroDialog(vm: OvertimeViewModel) {
     val str = LocalStrings.current
-    val bullets = listOf(str.introPurpose, str.introLicense, str.introLocal, str.introDisclaimer)
-    AlertDialog(
-        onDismissRequest = { vm.markIntroSeen() },
-        title = { Text(str.introTitle) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                bullets.forEach {
+    val items = listOf(str.introPurpose, str.introLicense, str.introLocal, str.introDisclaimer)
+    Dialog(onDismissRequest = { vm.markIntroSeen() }) {
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+        ) {
+            Column(Modifier.padding(24.dp)) {
+                IconBadge(
+                    icon = Icons.Filled.CalendarMonth,
+                    size = 56.dp,
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(str.introTitle, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(14.dp))
+                items.forEach { line ->
+                    Row(
+                        Modifier.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(
+                            Modifier
+                                .padding(top = 7.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            line,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = { vm.markIntroSeen() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                    ),
+                ) {
                     Text(
-                        "· $it",
-                        style = MaterialTheme.typography.bodyMedium,
+                        str.introAccept,
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { vm.markIntroSeen() }) {
-                Text(str.introAccept)
-            }
-        },
-    )
+        }
+    }
 }
