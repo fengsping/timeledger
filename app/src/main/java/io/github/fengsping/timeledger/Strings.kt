@@ -18,6 +18,10 @@ enum class AppLang(val key: String) {
 interface Strings {
     val langKey: String
 
+    /** 单位后缀，用于大号数字旁的小字 */
+    val unitHours: String
+    val unitDays: String
+
     val appName: String
     val tabCalendar: String
     val tabStats: String
@@ -128,6 +132,9 @@ private fun fmt2(v: Double): String = String.format(Locale.getDefault(), "%.2f",
 
 object ZhStrings : Strings {
     override val langKey = "zh"
+
+    override val unitHours = "小时"
+    override val unitDays = "天"
 
     override val appName = "TimeLedger"
     override val tabCalendar = "日历"
@@ -248,6 +255,9 @@ object ZhStrings : Strings {
 
 object EnStrings : Strings {
     override val langKey = "en"
+
+    override val unitHours = "h"
+    override val unitDays = "d"
 
     override val appName = "TimeLedger"
     override val tabCalendar = "Calendar"
