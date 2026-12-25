@@ -11,24 +11,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,17 +35,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.fengsping.timeledger.LocalStrings
 import io.github.fengsping.timeledger.OvertimeType
 import io.github.fengsping.timeledger.OvertimeViewModel
 import io.github.fengsping.timeledger.fmtNum
-import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(vm: OvertimeViewModel) {
     val year by vm.statsYear.collectAsState()
@@ -59,166 +55,249 @@ fun StatsScreen(vm: OvertimeViewModel) {
     val dayHours = remember(year, month, records) { vm.dayHours(year, month) }
     val maxHours = remember(dayHours) { (dayHours.values.maxOrNull() ?: 0.0).coerceAtLeast(1.0) }
 
-    Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text(str.statsTitle) }) },
-    ) { pad ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 28.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScreenTitle(str.statsTitle, modifier = Modifier.weight(1f))
+            CircleIconButton(Icons.Filled.ChevronLeft, str.prevMonth) { vm.statsPrevMonth() }
+            Spacer(Modifier.width(8.dp))
+            CircleIconButton(Icons.Filled.ChevronRight, str.nextMonth) { vm.statsNextMonth() }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        FilledTonalButton(
+            onClick = { vm.statsThisMonth() },
+            shape = CircleShape,
+            modifier = Modifier.height(36.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
         ) {
-            // 月份切换卡片
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                ),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { vm.statsPrevMonth() }) {
-                        Icon(
-                            Icons.Filled.ChevronLeft, str.prevMonth,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            Icon(Icons.Filled.EventAvailable, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(str.backToThisMonth, style = MaterialTheme.typography.labelLarge)
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // 汇总
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(30.dp))
+                .background(accentBrush())
+                .padding(horizontal = 22.dp, vertical = 20.dp)
+        ) {
+            Column {
+                Text(
+                    str.statsMonthTitle(year, month),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        if (cfg.enablePayCalc) str.money(summary.totalPay) else hoursValue(summary.totalHours),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    if (!cfg.enablePayCalc) {
+                        Text(
+                            " " + str.unitHours,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
-                    Column(
-                        Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            str.statsMonthTitle(year, month),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        TextButton(onClick = { vm.statsThisMonth() }) {
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroPill(str.workDays, "${summary.recordCount} ${str.unitDays}")
+                    HeroPill(str.totalHours, "${hoursValue(summary.totalHours)} ${str.unitHours}")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // 分类型构成
+        SectionCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                BreakdownRow(
+                    type = OvertimeType.WEEKDAY,
+                    label = str.typeWithMult(
+                        str.typeLabel(OvertimeType.WEEKDAY),
+                        fmtNum(cfg.multiplier(OvertimeType.WEEKDAY)),
+                    ),
+                    hours = summary.weekdayHours,
+                    total = summary.totalHours,
+                )
+                BreakdownRow(
+                    type = OvertimeType.WEEKEND,
+                    label = str.typeWithMult(
+                        str.typeLabel(OvertimeType.WEEKEND),
+                        fmtNum(cfg.multiplier(OvertimeType.WEEKEND)),
+                    ),
+                    hours = summary.weekendHours,
+                    total = summary.totalHours,
+                )
+                BreakdownRow(
+                    type = OvertimeType.HOLIDAY,
+                    label = str.typeWithMult(
+                        str.typeLabel(OvertimeType.HOLIDAY),
+                        fmtNum(cfg.multiplier(OvertimeType.HOLIDAY)),
+                    ),
+                    hours = summary.holidayHours,
+                    total = summary.totalHours,
+                )
+                Text(
+                    if (cfg.enablePayCalc) str.rateNote(cfg.hourlyRate) else str.payOffNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text(str.dailyHours, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(10.dp))
+
+        if (dayHours.isEmpty()) {
+            SectionCard {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    IconBadge(Icons.Filled.Insights, size = 48.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        str.noRecordsStats,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        } else {
+            SectionCard {
+                Column(
+                    Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    dayHours.toSortedMap().forEach { (iso, h) ->
+                        val d = iso.substring(8).toInt()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                str.backToThisMonth,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                str.dayOfMonth(d),
+                                Modifier.width(46.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(14.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth((h / maxHours).toFloat().coerceIn(0f, 1f))
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(barBrush())
+                                )
+                            }
+                            Text(
+                                hoursValue(h),
+                                Modifier.width(52.dp),
+                                textAlign = TextAlign.End,
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
                     }
-                    IconButton(onClick = { vm.statsNextMonth() }) {
-                        Icon(
-                            Icons.Filled.ChevronRight, str.nextMonth,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
                 }
             }
-
-            // 月度汇总
-            Card {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatRow(str.workDays, "${summary.recordCount} " + if (str.langKey == "zh") "天" else "d")
-                    StatRow(str.totalHours, str.hours(summary.totalHours))
-                    HorizontalDivider()
-                    StatRow(
-                        str.typeWithMult(
-                            str.typeLabel(OvertimeType.WEEKDAY),
-                            fmtNum(cfg.multiplier(OvertimeType.WEEKDAY)),
-                        ),
-                        str.hours(summary.weekdayHours),
-                    )
-                    StatRow(
-                        str.typeWithMult(
-                            str.typeLabel(OvertimeType.WEEKEND),
-                            fmtNum(cfg.multiplier(OvertimeType.WEEKEND)),
-                        ),
-                        str.hours(summary.weekendHours),
-                    )
-                    StatRow(
-                        str.typeWithMult(
-                            str.typeLabel(OvertimeType.HOLIDAY),
-                            fmtNum(cfg.multiplier(OvertimeType.HOLIDAY)),
-                        ),
-                        str.hours(summary.holidayHours),
-                    )
-                    if (cfg.enablePayCalc) {
-                        HorizontalDivider()
-                        StatRow(str.estWage, str.money(summary.totalPay))
-                        Text(
-                            str.rateNote(cfg.hourlyRate),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Text(
-                            str.payOffNote,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            Text(str.dailyHours, style = MaterialTheme.typography.titleMedium)
-            if (dayHours.isEmpty()) {
-                Text(
-                    str.noRecordsStats,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Card {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        dayHours.toSortedMap().forEach { (iso, h) ->
-                            val d = iso.substring(8).toInt()
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    str.dayOfMonth(d),
-                                    Modifier.width(48.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .height(18.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxWidth((h / maxHours).toFloat())
-                                            .fillMaxHeight()
-                                            .background(barColor(h))
-                                    )
-                                }
-                                Text(
-                                    String.format(Locale.getDefault(), "%.1fh", h),
-                                    Modifier.width(56.dp),
-                                    textAlign = TextAlign.End,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-fun StatRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+private fun HeroPill(label: String, value: String) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
     }
 }
 
-private fun barColor(hours: Double): Color =
-    if (hours >= 8.0) Color(0xFFD32F2F) else Color(0xFF1E6FD9)
+@Composable
+private fun BreakdownRow(
+    type: OvertimeType,
+    label: String,
+    hours: Double,
+    total: Double,
+) {
+    val color = typeColor(type)
+    Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                hoursValue(hours) + " " + LocalStrings.current.unitHours,
+                style = MaterialTheme.typography.labelLarge,
+                color = color,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(if (total > 0) (hours / total).toFloat().coerceIn(0f, 1f) else 0f)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(color)
+            )
+        }
+    }
+}
+
+@Composable
+private fun barBrush(): Brush = Brush.horizontalGradient(
+    listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+    )
+)
