@@ -14,31 +14,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -53,9 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fengsping.timeledger.AppLang
@@ -81,42 +84,6 @@ private enum class SettingsPage { MAIN, WAGE, ABOUT }
 
 private const val REPO_URL = "https://github.com/fengsping/timeledger"
 private const val RELEASES_URL = "https://github.com/fengsping/timeledger/releases"
-
-@Composable
-private fun AboutAction(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(end = 12.dp),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
 
 private fun backupJson(records: List<OvertimeRecord>, settings: RateConfig): String {
     val arr = JSONArray()
@@ -204,6 +171,20 @@ fun SettingsScreen(vm: OvertimeViewModel) {
     }
 }
 
+/** 子页面顶部：圆形返回按钮 + 大标题 */
+@Composable
+private fun SubPageHeader(title: String, onBack: () -> Unit) {
+    val str = LocalStrings.current
+    CircleIconButton(
+        icon = Icons.AutoMirrored.Filled.ArrowBack,
+        contentDescription = str.back,
+        onClick = onBack,
+    )
+    Spacer(Modifier.height(16.dp))
+    Text(title, style = MaterialTheme.typography.displaySmall)
+    Spacer(Modifier.height(16.dp))
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsMain(
@@ -242,9 +223,9 @@ private fun SettingsMain(
                     parseBackup(body)
                 }
             }
-            result.onSuccess { (records, cfg) ->
+            result.onSuccess { (records, cfgIn) ->
                 vm.importRecords(records)
-                if (cfg != null) vm.updateSettings(cfg)
+                if (cfgIn != null) vm.updateSettings(cfgIn)
                 backupMsg = str.importDone.format(records.size)
             }.onFailure { backupMsg = str.importFailed }
         }
@@ -264,111 +245,117 @@ private fun SettingsMain(
     var langExpanded by remember { mutableStateOf(false) }
     val selectedLabel = langOptions.firstOrNull { it.first == lang }?.second ?: str.langSystem
 
-    Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text(str.settingsTitle) }) },
-    ) { pad ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            MenuCard(
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(str.settingsTitle, style = MaterialTheme.typography.displaySmall)
+
+        SectionCard {
+            ActionRow(
+                icon = Icons.Filled.Payments,
                 title = str.wageSettings,
                 subtitle = wageSummary,
                 onClick = onOpenWage,
             )
+        }
 
-            // 语言选择（折叠下拉）
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    ExposedDropdownMenuBox(
+        // 语言选择（折叠下拉）
+        SectionCard {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                ExposedDropdownMenuBox(
+                    expanded = langExpanded,
+                    onExpandedChange = { langExpanded = it },
+                ) {
+                    TextField(
+                        value = selectedLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(str.language) },
+                        leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
+                        shape = RoundedCornerShape(18.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
                         expanded = langExpanded,
-                        onExpandedChange = { langExpanded = it },
+                        onDismissRequest = { langExpanded = false },
                     ) {
-                        TextField(
-                            value = selectedLabel,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(str.language) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
-                            colors = TextFieldDefaults.colors(
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = langExpanded,
-                            onDismissRequest = { langExpanded = false },
-                        ) {
-                            langOptions.forEach { (l, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = { vm.setLang(l); langExpanded = false },
-                                )
-                            }
+                        langOptions.forEach { (l, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = { vm.setLang(l); langExpanded = false },
+                            )
                         }
                     }
                 }
             }
+        }
 
-            // 数据备份
-            Card(Modifier.fillMaxWidth()) {
-                Column {
-                    AboutAction(
-                        icon = Icons.Filled.FileUpload,
-                        title = str.exportData,
-                        subtitle = str.exportSubtitle,
-                    ) { exportLauncher.launch(backupFileName()) }
-                    HorizontalDivider()
-                    AboutAction(
-                        icon = Icons.Filled.FileDownload,
-                        title = str.importData,
-                        subtitle = str.importSubtitle,
-                    ) { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
-                }
-            }
-            backupMsg?.let {
-                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-            }
+        // 数据备份
+        SectionCard {
+            ActionRow(
+                icon = Icons.Filled.FileUpload,
+                title = str.exportData,
+                subtitle = str.exportSubtitle,
+                iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                showArrow = false,
+            ) { exportLauncher.launch(backupFileName()) }
+            InsetDivider()
+            ActionRow(
+                icon = Icons.Filled.FileDownload,
+                title = str.importData,
+                subtitle = str.importSubtitle,
+                iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                showArrow = false,
+            ) { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+        }
 
-            MenuCard(
+        backupMsg?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+
+        SectionCard {
+            ActionRow(
+                icon = Icons.Filled.Info,
                 title = str.aboutApp,
                 subtitle = if (version.isBlank()) str.acknowledgements
                 else str.versionPrefix + version + " · " + str.acknowledgements,
                 onClick = onOpenAbout,
+                iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
+                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
             )
         }
-    }
-}
 
-@Composable
-private fun MenuCard(title: String, subtitle: String, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
+        Text(
+            str.licenseNotice,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+                .padding(top = 6.dp),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -387,135 +374,152 @@ private fun WageSettingsPage(vm: OvertimeViewModel, onBack: () -> Unit) {
     var saved by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(str.wageSettings) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = str.back)
-                    }
-                },
-            )
-        },
-    ) { pad ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Card {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SubPageHeader(str.wageSettings, onBack)
+
+        SectionCard {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconBadge(Icons.Filled.Payments, size = 42.dp)
+                Spacer(Modifier.width(14.dp))
+                Text(
+                    str.calcWage,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = enableCalc, onCheckedChange = { enableCalc = it })
+            }
+        }
+
+        if (enableCalc) {
+            SectionCard {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        str.calcWage,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                    OutlinedTextField(
+                        value = rateText,
+                        onValueChange = { rateText = it },
+                        label = { Text(str.hourlyRateLabel) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = fieldColors(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
-                    Switch(checked = enableCalc, onCheckedChange = { enableCalc = it })
-                }
-            }
-
-            if (enableCalc) {
-                Card {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = rateText,
-                            onValueChange = { rateText = it },
-                            label = { Text(str.hourlyRateLabel) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            str.useMultiplierLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                str.useMultiplierLabel,
-                                style = MaterialTheme.typography.bodyLarge,
+                        Switch(checked = useMult, onCheckedChange = { useMult = it })
+                    }
+                    if (useMult) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = multWeekdayText,
+                                onValueChange = { multWeekdayText = it },
+                                label = { Text(str.multWeekdayLabel) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(18.dp),
                                 modifier = Modifier.weight(1f),
+                                colors = fieldColors(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             )
-                            Switch(checked = useMult, onCheckedChange = { useMult = it })
-                        }
-                        if (useMult) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedTextField(
-                                    value = multWeekdayText,
-                                    onValueChange = { multWeekdayText = it },
-                                    label = { Text(str.multWeekdayLabel) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                )
-                                OutlinedTextField(
-                                    value = multWeekendText,
-                                    onValueChange = { multWeekendText = it },
-                                    label = { Text(str.multWeekendLabel) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                )
-                                OutlinedTextField(
-                                    value = multHolidayText,
-                                    onValueChange = { multHolidayText = it },
-                                    label = { Text(str.multHolidayLabel) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                )
-                            }
+                            OutlinedTextField(
+                                value = multWeekendText,
+                                onValueChange = { multWeekendText = it },
+                                label = { Text(str.multWeekendLabel) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.weight(1f),
+                                colors = fieldColors(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                            OutlinedTextField(
+                                value = multHolidayText,
+                                onValueChange = { multHolidayText = it },
+                                label = { Text(str.multHolidayLabel) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.weight(1f),
+                                colors = fieldColors(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
                         }
                     }
                 }
             }
+        }
 
-            Button(
-                onClick = {
-                    val rate = rateText.toDoubleOrNull() ?: 0.0
-                    val mw = multWeekdayText.toDoubleOrNull()
-                    val me = multWeekendText.toDoubleOrNull()
-                    val mh = multHolidayText.toDoubleOrNull()
-                    when {
-                        enableCalc && rate <= 0 ->
-                            hint = str.errNeedRate
+        PillButton(text = str.save, onClick = {
+            val rate = rateText.toDoubleOrNull() ?: 0.0
+            val mw = multWeekdayText.toDoubleOrNull()
+            val me = multWeekendText.toDoubleOrNull()
+            val mh = multHolidayText.toDoubleOrNull()
+            when {
+                enableCalc && rate <= 0 ->
+                    hint = str.errNeedRate
 
-                        enableCalc && useMult && (mw == null || mw <= 0 || me == null || me <= 0 || mh == null || mh <= 0) ->
-                            hint = str.errMultiplierPositive
+                enableCalc && useMult && (mw == null || mw <= 0 || me == null || me <= 0 || mh == null || mh <= 0) ->
+                    hint = str.errMultiplierPositive
 
-                        else -> {
-                            vm.updateSettings(
-                                RateConfig(
-                                    enablePayCalc = enableCalc,
-                                    useMultiplier = useMult,
-                                    hourlyRate = rate,
-                                    weekdayMultiplier = mw ?: 1.5,
-                                    weekendMultiplier = me ?: 2.0,
-                                    holidayMultiplier = mh ?: 3.0,
-                                )
-                            )
-                            saved = true
-                            hint = null
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(str.save) }
-
-            if (saved) {
-                Text(str.saved, color = MaterialTheme.colorScheme.primary)
+                else -> {
+                    vm.updateSettings(
+                        RateConfig(
+                            enablePayCalc = enableCalc,
+                            useMultiplier = useMult,
+                            hourlyRate = rate,
+                            weekdayMultiplier = mw ?: 1.5,
+                            weekendMultiplier = me ?: 2.0,
+                            holidayMultiplier = mh ?: 3.0,
+                        )
+                    )
+                    saved = true
+                    hint = null
+                }
             }
-            hint?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-            Spacer(Modifier.height(16.dp))
+        })
+
+        if (saved) {
+            Text(
+                str.saved,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        hint?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 4.dp),
+            )
         }
     }
 }
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+)
 
 private data class OssRepo(
     val name: String,
@@ -559,133 +563,131 @@ private fun AboutPage(vm: OvertimeViewModel, onBack: () -> Unit) {
     val version = appVersion()
     val updateState by vm.updateState.collectAsState()
 
-    val updateSubtitle = when (updateState) {
+    val updateSubtitle = when (val s = updateState) {
         UpdateState.Idle -> str.checkUpdateSubtitle
         UpdateState.Checking -> str.updateChecking
-        is UpdateState.UpToDate -> str.updateUpToDate.format((updateState as UpdateState.UpToDate).latest)
-        is UpdateState.Newer -> str.updateNewer.format((updateState as UpdateState.Newer).latest)
+        is UpdateState.UpToDate -> str.updateUpToDate.format(s.latest)
+        is UpdateState.Newer -> str.updateNewer.format(s.latest)
         UpdateState.Failed -> str.updateFailed
     }
 
-    Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(str.aboutApp) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = str.back)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SubPageHeader(str.aboutApp, onBack)
+
+        // 应用标识
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Filled.CalendarMonth, size = 64.dp)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(str.appName, style = MaterialTheme.typography.headlineSmall)
+                if (version.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Text(
+                            str.versionPrefix + version,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
                     }
-                },
-            )
-        },
-    ) { pad ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.CalendarMonth,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(end = 12.dp),
+                }
+            }
+        }
+
+        SectionCard {
+            ActionRow(
+                icon = Icons.Filled.Code,
+                title = str.sourceCode,
+                subtitle = str.sourceCodeSubtitle,
+            ) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))) }
+            }
+            InsetDivider()
+            ActionRow(
+                icon = Icons.Filled.SystemUpdate,
+                title = str.checkUpdate,
+                subtitle = updateSubtitle,
+            ) {
+                when (updateState) {
+                    is UpdateState.Newer, is UpdateState.UpToDate ->
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))) }
+                    else -> vm.checkUpdate()
+                }
+            }
+            InsetDivider()
+            ActionRow(
+                icon = Icons.Filled.Star,
+                title = str.starTitle,
+                subtitle = str.starSubtitle,
+            ) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))) }
+            }
+        }
+
+        SectionCard {
+            Column(
+                Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(str.aiNotice, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    str.licenseNotice,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Column {
-                    Text(str.appName, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+
+        SectionCard {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                    Text(str.acknowledgements, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        if (version.isBlank()) "" else str.versionPrefix + version,
+                        str.ackDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-
-            Card(Modifier.fillMaxWidth()) {
-                Column {
-                    AboutAction(
-                        icon = Icons.Filled.Code,
-                        title = str.sourceCode,
-                        subtitle = str.sourceCodeSubtitle,
-                    ) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))) }
-                    }
-                    HorizontalDivider()
-                    AboutAction(
-                        icon = Icons.Filled.SystemUpdate,
-                        title = str.checkUpdate,
-                        subtitle = updateSubtitle,
-                    ) {
-                        when (updateState) {
-                            is UpdateState.Newer, is UpdateState.UpToDate ->
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))) }
-                            else -> vm.checkUpdate()
-                        }
-                    }
-                    HorizontalDivider()
-                    AboutAction(
-                        icon = Icons.Filled.Star,
-                        title = str.starTitle,
-                        subtitle = str.starSubtitle,
-                    ) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))) }
-                    }
-                }
-            }
-
-            HorizontalDivider()
-
-            Text(str.aiNotice, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                str.licenseNotice,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider()
-
-            Text(str.acknowledgements, style = MaterialTheme.typography.titleMedium)
-            Text(
-                str.ackDesc,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Card(Modifier.fillMaxWidth()) {
-                Column {
-                    ossRepos.forEachIndexed { i, repo ->
-                        if (i > 0) HorizontalDivider()
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo.url)))
-                                    }
+                ossRepos.forEach { repo ->
+                    InsetDivider(startIndent = 18.dp)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo.url)))
                                 }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        ) {
-                            Text(repo.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                if (str.langKey == "zh") repo.usageZh else repo.usageEn,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                repo.url.removePrefix("https://"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                            }
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                    ) {
+                        Text(repo.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (str.langKey == "zh") repo.usageZh else repo.usageEn,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            repo.url.removePrefix("https://"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
