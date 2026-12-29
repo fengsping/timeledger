@@ -3,18 +3,19 @@ package io.github.fengsping.timeledger
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.util.Locale
 
-/** 界面语言：跟随系统 / 中文 / English */
+/** 界面语言：跟随系统 / 中文 / English / Русский */
 enum class AppLang(val key: String) {
     SYSTEM("system"),
     ZH("zh"),
-    EN("en");
+    EN("en"),
+    RU("ru");
 
     companion object {
         fun fromKey(k: String?): AppLang = entries.firstOrNull { it.key == k } ?: SYSTEM
     }
 }
 
-/** 全部界面文案。中英文各一份实现，UI 通过 LocalStrings 取值。 */
+/** 全部界面文案。中英俄各一份实现，UI 通过 LocalStrings 取值。 */
 interface Strings {
     val langKey: String
 
@@ -97,6 +98,27 @@ interface Strings {
     val langSystem: String
     val langChinese: String
     val langEnglish: String
+    val langRussian: String
+
+    // 功能设置：每日记录提醒
+    val featureSettings: String
+    val reminderTitle: String
+    val reminderOn: String
+    fun reminderSubAt(time: String): String
+    val reminderOff: String
+    val reminderTime: String
+    val reminderPermission: String
+    val reminderPermissionAction: String
+    val reminderTest: String
+    val reminderTestDone: String
+    val reminderTip: String
+    val reminderBattery: String
+    val reminderExactAlarm: String
+    val reminderNextLabel: String
+    val reminderLastLabel: String
+    val reminderNever: String
+    val errOnePerDay: String
+
     val versionPrefix: String
     val acknowledgements: String
     val ackDesc: String
@@ -223,6 +245,26 @@ object ZhStrings : Strings {
     override val langSystem = "跟随系统"
     override val langChinese = "中文"
     override val langEnglish = "English"
+    override val langRussian = "Русский"
+
+    override val featureSettings = "功能设置"
+    override val reminderTitle = "记录提醒"
+    override val reminderOn = "已开启"
+    override fun reminderSubAt(time: String) = "每天 $time 提醒记录当天工作"
+    override val reminderOff = "已关闭"
+    override val reminderTime = "提醒时间"
+    override val reminderPermission = "系统未允许通知，提醒不会出现。请到系统设置中为 TimeLedger 打开通知权限。"
+    override val reminderPermissionAction = "去允许"
+    override val reminderTest = "发送测试提醒"
+    override val reminderTestDone = "已发送测试提醒"
+    override val reminderTip = "把应用从多任务里划掉会让系统取消提醒。想稳定收到，请在系统设置里把 TimeLedger 锁定后台。"
+    override val reminderBattery = "系统正在限制 TimeLedger 后台耗电，到点可能被推迟。请在电池设置里允许它后台高耗电。"
+    override val reminderExactAlarm = "系统未允许精确闹钟，提醒可能不准时。"
+    override val reminderNextLabel = "下次提醒"
+    override val reminderLastLabel = "上次触发"
+    override val reminderNever = "从未"
+    override val errOnePerDay = "一天只保留一条工作记录，点下方记录即可编辑"
+
     override val versionPrefix = "版本 "
     override val acknowledgements = "鸣谢"
     override val ackDesc = "本应用基于以下开源项目构建，感谢作者与社区。"
@@ -349,6 +391,26 @@ object EnStrings : Strings {
     override val langSystem = "Follow system"
     override val langChinese = "中文"
     override val langEnglish = "English"
+    override val langRussian = "Русский"
+
+    override val featureSettings = "Features"
+    override val reminderTitle = "Daily reminder"
+    override val reminderOn = "On"
+    override fun reminderSubAt(time: String) = "Every day at $time"
+    override val reminderOff = "Off"
+    override val reminderTime = "Reminder time"
+    override val reminderPermission = "Notifications are blocked by the system, so the reminder won't appear. Allow them in system settings."
+    override val reminderPermissionAction = "Allow"
+    override val reminderTest = "Send a test reminder"
+    override val reminderTestDone = "Test reminder sent"
+    override val reminderTip = "Swiping the app away cancels the alarm. For reliable reminders, lock TimeLedger in the background in system settings."
+    override val reminderBattery = "The system is limiting TimeLedger's background power use, so reminders may be delayed. Allow high background power use in battery settings."
+    override val reminderExactAlarm = "Exact alarms are not allowed for this app, so reminders may be late."
+    override val reminderNextLabel = "Next reminder"
+    override val reminderLastLabel = "Last fired"
+    override val reminderNever = "never"
+    override val errOnePerDay = "Only one record per day — tap the record below to edit it"
+
     override val versionPrefix = "Version "
     override val acknowledgements = "Acknowledgements"
     override val ackDesc = "Built on the following open-source projects. Thanks to their authors and communities."
@@ -379,12 +441,167 @@ object EnStrings : Strings {
     override val introAccept = "I understand, let's start"
 }
 
+private val RU_MONTHS = arrayOf(
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
+
+private val RU_DOW = arrayOf("вс", "пн", "вт", "ср", "чт", "пт", "сб")
+
+object RuStrings : Strings {
+    override val langKey = "ru"
+
+    override val unitHours = "ч"
+    override val unitDays = "дн"
+
+    override val appName = "TimeLedger"
+    override val tabCalendar = "Календарь"
+    override val tabStats = "Статистика"
+    override val tabSettings = "Настройки"
+    override val save = "Сохранить"
+    override val cancel = "Отмена"
+    override val delete = "Удалить"
+    override val close = "Закрыть"
+    override val back = "Назад"
+
+    override fun typeLabel(t: OvertimeType): String = when (t) {
+        OvertimeType.WEEKDAY -> "Рабочий день"
+        OvertimeType.WEEKEND -> "Выходной"
+        OvertimeType.HOLIDAY -> "Праздник"
+    }
+
+    override val prevMonth = "Предыдущий месяц"
+    override val nextMonth = "Следующий месяц"
+    override val backToToday = "Сегодня"
+    override val monthWorked = "Отработано за месяц"
+    override val estWage = "Ожидаемая оплата"
+    override fun monthTitle(y: Int, m: Int) = RU_MONTHS[m - 1] + " " + y
+    override fun hours(h: Double) = fmtHours(h) + " ч"
+    override fun money(v: Double) = "¥" + fmtHours(v)
+    override fun weekdayHeader(col: Int) = RU_DOW[col]
+    override fun prettyDate(iso: String): String {
+        val p = DateUtil.parseIso(iso)
+        val w = DateUtil.weekdayOf(p[0], p[1], p[2]) - 1
+        return "${p[2]} ${RU_MONTHS[p[1] - 1]} ${p[0]}, ${RU_DOW[w]}"
+    }
+
+    override val noRecords = "На этот день записей нет"
+    override val addRecordAction = "＋ Добавить запись"
+
+    override val addRecordTitle = "Новая запись"
+    override val editRecordTitle = "Изменить запись"
+    override fun autoTypeHint(label: String) = "Выбрано «$label» — можно изменить"
+    override val startLabel = "Начало"
+    override val endLabel = "Конец"
+    override val durationLabel = "Часы работы"
+    override val durationHint = "Укажите начало и конец или просто часы. Если заполнено и то и другое, значения должны совпадать."
+    override val noteLabel = "Заметка (необязательно)"
+    override fun preview(hours: Double, pay: Double?, mult: String?): String =
+        if (pay != null && mult != null) "${fmtHours(hours)} ч · ¥${fmtHours(pay)} (×$mult)"
+        else "${fmtHours(hours)} ч"
+    override val errNeedTimeOrDuration = "Укажите начало и конец или часы работы"
+    override val errTimePair = "Начало и конец заполняются вместе (или укажите часы)"
+    override val errEndAfterStart = "Конец должен быть позже начала"
+    override val errDurationPositive = "Часы работы должны быть больше 0"
+    override val errDurationTooLong = "Часы работы не могут превышать 24"
+    override val errGuessEndOverflow = "⚠ Конец, вычисленный по началу и часам, выходит за полночь. Измените данные."
+    override val errGuessStartOverflow = "⚠ Начало, вычисленное по концу и часам, раньше полуночи. Измените данные."
+    override fun errMismatch(durationHours: String, rangeHours: String) =
+        "⚠ Часы ($durationHours) не совпадают с интервалом ($rangeHours). Исправьте одно из значений."
+
+    override val statsTitle = "Статистика"
+    override fun statsMonthTitle(y: Int, m: Int) = "Оплата · " + monthTitle(y, m)
+    override val backToThisMonth = "Этот месяц"
+    override val workDays = "Дней работы"
+    override val totalHours = "Всего часов"
+    override fun typeWithMult(label: String, mult: String) = "$label (×$mult)"
+    override fun rateNote(rate: Double) = "Расчёт по ¥${fmt2(rate)}/ч"
+    override val payOffNote = "Расчёт оплаты выключен — только часы"
+    override val dailyHours = "Часы по дням"
+    override val noRecordsStats = "В этом месяце записей нет. Добавьте их на вкладке «Календарь»."
+    override fun dayOfMonth(d: Int) = "$d"
+
+    override val settingsTitle = "Настройки"
+    override val wageSettings = "Оплата"
+    override val aboutApp = "О приложении"
+    override val wageSumOff = "Выкл. · только часы"
+    override val wageSumNoRate = "Вкл. · ставка не задана"
+    override fun wageSumRate(rate: Double, useMult: Boolean) =
+        "¥${fmt2(rate)}/ч" + if (useMult) " · множители" else ""
+    override val calcWage = "Считать оплату"
+    override val hourlyRateLabel = "Ставка (¥/ч)"
+    override val useMultiplierLabel = "Использовать множители"
+    override val multWeekdayLabel = "Рабочий"
+    override val multWeekendLabel = "Выходной"
+    override val multHolidayLabel = "Праздник"
+    override val saved = "Сохранено"
+    override val errNeedRate = "Укажите ставку (¥/ч)"
+    override val errMultiplierPositive = "Множители должны быть больше 0"
+    override val language = "Язык"
+    override val langSystem = "Как в системе"
+    override val langChinese = "中文"
+    override val langEnglish = "English"
+    override val langRussian = "Русский"
+
+    override val featureSettings = "Функции"
+    override val reminderTitle = "Напоминание"
+    override val reminderOn = "Включено"
+    override fun reminderSubAt(time: String) = "Каждый день в $time"
+    override val reminderOff = "Выключено"
+    override val reminderTime = "Время напоминания"
+    override val reminderPermission = "Система запрещает уведомления — напоминание не появится. Разрешите их в настройках системы."
+    override val reminderPermissionAction = "Разрешить"
+    override val reminderTest = "Отправить тестовое напоминание"
+    override val reminderTestDone = "Тестовое напоминание отправлено"
+    override val reminderTip = "Если смахнуть приложение из списка задач, системный будильник отменяется. Для надёжных напоминаний закрепите TimeLedger в фоне в настройках системы."
+    override val reminderBattery = "Система ограничивает фоновый расход энергии TimeLedger, напоминание может задержаться. Разрешите высокий фоновый расход в настройках батареи."
+    override val reminderExactAlarm = "Точные будильники запрещены для приложения, напоминание может быть неточным."
+    override val reminderNextLabel = "Следующее напоминание"
+    override val reminderLastLabel = "Последний запуск"
+    override val reminderNever = "никогда"
+    override val errOnePerDay = "В день допускается одна запись — нажмите на неё ниже, чтобы изменить"
+
+    override val versionPrefix = "Версия "
+    override val acknowledgements = "Благодарности"
+    override val ackDesc = "Приложение построено на следующих open-source проектах. Спасибо авторам и сообществам."
+    override val aiNotice = "Весь код и интерфейс этого приложения написаны ИИ; человек только ставил задачи и принимал результат."
+    override val licenseNotice = "Лицензия: GPL-3.0"
+    override val sourceCode = "Исходный код"
+    override val sourceCodeSubtitle = "Репозиторий проекта на GitHub"
+    override val checkUpdate = "Проверить обновления"
+    override val checkUpdateSubtitle = "Последняя версия и список изменений"
+    override val exportData = "Экспорт данных"
+    override val exportSubtitle = "Сохранить записи в JSON-файл"
+    override val importData = "Импорт данных"
+    override val importSubtitle = "Восстановить записи из файла"
+    override val updateChecking = "Проверка обновлений…"
+    override val updateUpToDate = "У вас последняя версия (%s)"
+    override val updateNewer = "Доступна версия %s — нажмите, чтобы открыть"
+    override val updateFailed = "Не удалось проверить. Попробуйте позже."
+    override val exportDone = "Резервная копия сохранена"
+    override val importDone = "Импортировано записей: %d"
+    override val importFailed = "Ошибка импорта: неверный файл"
+    override val starTitle = "Поставить звезду"
+    override val starSubtitle = "Если приложение полезно, поставьте Star на GitHub"
+    override val introTitle = "Условия использования"
+    override val introPurpose = "Приложение записывает рабочие и сверхурочные часы и оценивает оплату по вашей ставке и множителям."
+    override val introLicense = "Проект открыт по лицензии GPL-3.0; код и интерфейс созданы ИИ."
+    override val introLocal = "Все записи и настройки хранятся только на устройстве и не отправляются на серверы."
+    override val introDisclaimer = "Автор не несёт ответственности за любую потерю данных. Регулярно делайте резервные копии."
+    override val introAccept = "Понятно, начать"
+}
+
 /** 解析实际生效的文案：SYSTEM 时按系统语言判断 */
 fun stringsFor(lang: AppLang): Strings = when (lang) {
     AppLang.ZH -> ZhStrings
     AppLang.EN -> EnStrings
+    AppLang.RU -> RuStrings
     AppLang.SYSTEM ->
-        if (Locale.getDefault().language == "zh") ZhStrings else EnStrings
+        when (Locale.getDefault().language) {
+            "zh" -> ZhStrings
+            "ru" -> RuStrings
+            else -> EnStrings
+        }
 }
 
 val LocalStrings = staticCompositionLocalOf<Strings> { ZhStrings }
