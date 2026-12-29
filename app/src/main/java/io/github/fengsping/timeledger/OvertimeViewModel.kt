@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -51,6 +53,7 @@ data class MonthSummary(
 
 class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
     private val store = OvertimeStore(app)
+    private val appContext = app.applicationContext
 
     private val _records = MutableStateFlow<List<OvertimeRecord>>(emptyList())
     val records: StateFlow<List<OvertimeRecord>> = _records
@@ -66,6 +69,14 @@ class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _introLoaded = MutableStateFlow(false)
     val introLoaded: StateFlow<Boolean> = _introLoaded
+
+    private val _reminder = MutableStateFlow(ReminderConfig())
+    val reminder: StateFlow<ReminderConfig> = _reminder
+
+    private val _reminderNext = MutableStateFlow(0L)
+    val reminderNext: StateFlow<Long> = _reminderNext
+    private val _reminderLastFire = MutableStateFlow(0L)
+    val reminderLastFire: StateFlow<Long> = _reminderLastFire
 
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState
@@ -90,7 +101,73 @@ class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
             _lang.value = store.loadLang()
             _introShown.value = store.loadIntroShown()
             _introLoaded.value = true
+            _reminder.value = store.loadReminder()
+            Reminder.schedule(appContext, _reminder.value)
+            syncService(_reminder.value.enabled)
+            startReminderTimer()
         }
+    }
+
+    private var reminderTimer: Job? = null
+
+    /**
+     * 进程还活着时的兜底定时器：
+     * 厂商 ROM 常把后台闹钟连同通知一起压住，只要进程在（例如锁在后台），这里就能准点弹出。
+     */
+    private fun startReminderTimer() {
+        reminderTimer?.cancel()
+        reminderTimer = viewModelScope.launch {
+            while (true) {
+                val cfg = _reminder.value
+                if (!cfg.enabled) {
+                    delay(60_000L)
+                    continue
+                }
+                val target = Reminder.nextTrigger(cfg)
+                val wait = target - System.currentTimeMillis()
+                delay(wait.coerceAtLeast(1_000L))
+                val cur = _reminder.value
+                if (!cur.enabled) continue
+                val now = System.currentTimeMillis()
+                if (now + 2_000L < target) continue // 等待期间改过时间，重新算
+                val today = DateUtil.isoOf(DateUtil.today())
+                val logged = runCatching { store.loadRecords().any { it.date == today } }
+                    .getOrDefault(false)
+                if (!logged) Reminder.notifyNow(appContext)
+                Reminder.schedule(appContext, cur)
+            }
+        }
+    }
+
+    /** 读取「下次提醒 / 上次触发」两个时间，供设置页显示 */
+    fun refreshReminderStatus() {
+        viewModelScope.launch {
+            _reminderNext.value = runCatching { store.loadReminderNext() }.getOrDefault(0L)
+            _reminderLastFire.value = runCatching { store.loadReminderLastFire() }.getOrDefault(0L)
+        }
+    }
+
+    /** 回到前台时重排一次闹钟（系统或厂商可能清掉已排的提醒） */
+    fun resyncReminder() {
+        Reminder.schedule(appContext, _reminder.value)
+        syncService(_reminder.value.enabled)
+        refreshReminderStatus()
+    }
+
+    private fun syncService(enabled: Boolean) {
+        if (enabled) ReminderService.start(appContext) else ReminderService.stop(appContext)
+    }
+
+    fun updateReminder(cfg: ReminderConfig) {
+        _reminder.value = cfg
+        Reminder.schedule(appContext, cfg)
+        syncService(cfg.enabled)
+        startReminderTimer()
+        viewModelScope.launch { store.saveReminder(cfg) }
+    }
+
+    fun testReminder() {
+        Reminder.notifyNow(appContext)
     }
 
     fun markIntroSeen() {
@@ -194,6 +271,8 @@ class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addRecord(r: OvertimeRecord) {
+        // 一天只保留一条记录：已有当天记录时只允许编辑，不再追加
+        if (_records.value.any { it.date == r.date }) return
         _records.value = (_records.value + r)
             .sortedWith(compareBy({ it.date }, { it.startMinute }))
         persistRecords()
