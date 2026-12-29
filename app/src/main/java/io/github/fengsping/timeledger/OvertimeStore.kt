@@ -3,6 +3,8 @@ package io.github.fengsping.timeledger
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
@@ -18,6 +20,40 @@ class OvertimeStore(private val context: Context) {
     private val keySettings = stringPreferencesKey("settings")
     private val keyLang = stringPreferencesKey("lang")
     private val keyIntroShown = booleanPreferencesKey("intro_shown")
+    private val keyReminderEnabled = booleanPreferencesKey("reminder_enabled")
+    private val keyReminderHour = intPreferencesKey("reminder_hour")
+    private val keyReminderMinute = intPreferencesKey("reminder_minute")
+    private val keyReminderNext = longPreferencesKey("reminder_next")
+    private val keyReminderLastFire = longPreferencesKey("reminder_last_fire")
+
+    suspend fun loadReminder(): ReminderConfig {
+        val prefs = context.dataStore.data.first()
+        return ReminderConfig(
+            enabled = prefs[keyReminderEnabled] ?: ReminderConfig().enabled,
+            hour = prefs[keyReminderHour] ?: ReminderConfig().hour,
+            minute = prefs[keyReminderMinute] ?: ReminderConfig().minute,
+        )
+    }
+
+    suspend fun loadReminderNext(): Long = context.dataStore.data.first()[keyReminderNext] ?: 0L
+
+    suspend fun saveReminderNext(t: Long) {
+        context.dataStore.edit { it[keyReminderNext] = t }
+    }
+
+    suspend fun loadReminderLastFire(): Long = context.dataStore.data.first()[keyReminderLastFire] ?: 0L
+
+    suspend fun saveReminderLastFire(t: Long) {
+        context.dataStore.edit { it[keyReminderLastFire] = t }
+    }
+
+    suspend fun saveReminder(cfg: ReminderConfig) {
+        context.dataStore.edit {
+            it[keyReminderEnabled] = cfg.enabled
+            it[keyReminderHour] = cfg.hour
+            it[keyReminderMinute] = cfg.minute
+        }
+    }
 
     suspend fun loadIntroShown(): Boolean = context.dataStore.data.first()[keyIntroShown] ?: false
 
