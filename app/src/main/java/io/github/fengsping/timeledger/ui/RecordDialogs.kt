@@ -112,10 +112,13 @@ fun DayDetailDialog(
             }
         },
         confirmButton = {
-            FilledTonalButton(
-                onClick = { showForm = true },
-                shape = CircleShape,
-            ) { Text(str.addRecordAction) }
+            // 一天只允许一条记录：已有记录时只能编辑，不再提供新增
+            if (records.isEmpty()) {
+                FilledTonalButton(
+                    onClick = { showForm = true },
+                    shape = CircleShape,
+                ) { Text(str.addRecordAction) }
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(str.close) }
