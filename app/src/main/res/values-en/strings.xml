@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">TimeLedger</string>
+    <string name="notif_channel_name">Daily reminder</string>
+    <string name="notif_channel_desc">Reminds you to log your hours every day</string>
+    <string name="notif_title">Have you logged today?</string>
+    <string name="notif_text">Open TimeLedger and record today\'s hours</string>
+    <string name="notif_service_title">Daily reminder is on</string>
+    <string name="notif_service_text">Keeps running so the reminder can fire on time</string>
 </resources>

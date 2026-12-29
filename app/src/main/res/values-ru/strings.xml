@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">TimeLedger</string>
+    <string name="notif_channel_name">Напоминание</string>
+    <string name="notif_channel_desc">Ежедневно напоминает записать рабочие часы</string>
+    <string name="notif_title">Записали сегодняшние часы?</string>
+    <string name="notif_text">Откройте TimeLedger и запишите часы за сегодня</string>
+    <string name="notif_service_title">Напоминание включено</string>
+    <string name="notif_service_text">Приложение работает в фоне, чтобы напоминать вовремя</string>
+</resources>

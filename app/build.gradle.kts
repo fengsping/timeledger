@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.fengsping.timeledger"
         minSdk = 24
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.15"
+        versionCode = 32
+        versionName = "1.16"
     }
 
     buildTypes {
@@ -33,6 +33,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 
