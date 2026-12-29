@@ -1,11 +1,14 @@
 package io.github.fengsping.timeledger.ui
 
+import android.Manifest
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,10 +32,14 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -44,8 +51,11 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,6 +78,7 @@ import io.github.fengsping.timeledger.OvertimeRecord
 import io.github.fengsping.timeledger.OvertimeType
 import io.github.fengsping.timeledger.OvertimeViewModel
 import io.github.fengsping.timeledger.RateConfig
+import io.github.fengsping.timeledger.Reminder
 import io.github.fengsping.timeledger.Strings
 import io.github.fengsping.timeledger.UpdateState
 import io.github.fengsping.timeledger.fmtNum
@@ -201,6 +213,16 @@ private fun SettingsMain(
     var backupMsg by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
+    val reminderCfg by vm.reminder.collectAsState()
+    var showTimePicker by remember { mutableStateOf(false) }
+    var notifAllowed by remember { mutableStateOf(Reminder.hasPermission(context)) }
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notifAllowed = granted
+        if (granted) vm.updateReminder(vm.reminder.value)
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
@@ -241,6 +263,7 @@ private fun SettingsMain(
         AppLang.SYSTEM to str.langSystem,
         AppLang.ZH to str.langChinese,
         AppLang.EN to str.langEnglish,
+        AppLang.RU to str.langRussian,
     )
     var langExpanded by remember { mutableStateOf(false) }
     val selectedLabel = langOptions.firstOrNull { it.first == lang }?.second ?: str.langSystem
@@ -263,6 +286,120 @@ private fun SettingsMain(
                 subtitle = wageSummary,
                 onClick = onOpenWage,
             )
+        }
+
+        // 功能设置：每日记录提醒
+        SectionCard {
+            Column(Modifier.padding(vertical = 12.dp)) {
+                Text(
+                    str.featureSettings,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconBadge(Icons.Filled.NotificationsActive, size = 42.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .pointerInput(Unit) { detectTapGestures(onLongPress = { vm.testReminder() }) }
+                    ) {
+                        Text(str.reminderTitle, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (reminderCfg.enabled) str.reminderSubAt(reminderCfg.timeText())
+                            else str.reminderOff,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = reminderCfg.enabled,
+                        onCheckedChange = { on ->
+                            vm.updateReminder(reminderCfg.copy(enabled = on))
+                            if (on && !Reminder.hasPermission(context)) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            if (on) Reminder.requestBatteryExempt(context)
+                        },
+                    )
+                }
+                if (reminderCfg.enabled) {
+                    InsetDivider(startIndent = 0.dp)
+                    ActionRow(
+                        icon = Icons.Filled.Schedule,
+                        title = str.reminderTime,
+                        subtitle = reminderCfg.timeText(),
+                        iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { showTimePicker = true },
+                    )
+                    if (!notifAllowed) {
+                        Text(
+                            str.reminderPermission,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                        )
+                        TextButton(
+                            onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        ) { Text(str.reminderPermissionAction) }
+                    }
+                    if (!Reminder.isBatteryExempt(context)) {
+                        Text(
+                            str.reminderBattery,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                        )
+                        TextButton(
+                            onClick = { Reminder.requestBatteryExempt(context) },
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        ) { Text(str.reminderPermissionAction) }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        !Reminder.canExactAlarm(context)
+                    ) {
+                        Text(
+                            str.reminderExactAlarm,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                        )
+                        TextButton(
+                            onClick = { Reminder.openExactAlarmSettings(context) },
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        ) { Text(str.reminderPermissionAction) }
+                    }
+                    val nextAt by vm.reminderNext.collectAsState()
+                    val lastAt by vm.reminderLastFire.collectAsState()
+                    val fmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+                    Text(
+                        str.reminderNextLabel + "：" + if (nextAt > 0) fmt.format(Date(nextAt)) else str.reminderNever,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                    )
+                    Text(
+                        str.reminderLastLabel + "：" + if (lastAt > 0) fmt.format(Date(lastAt)) else str.reminderNever,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                    )
+                    Text(
+                        str.reminderTip,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    )
+                }
+            }
         }
 
         // 语言选择（折叠下拉）
@@ -355,6 +492,35 @@ private fun SettingsMain(
                 .fillMaxWidth()
                 .padding(top = 6.dp),
             textAlign = TextAlign.Center,
+        )
+    }
+
+    if (showTimePicker) {
+        val pickerState = rememberTimePickerState(
+            initialHour = reminderCfg.hour,
+            initialMinute = reminderCfg.minute,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            shape = RoundedCornerShape(30.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(str.reminderTime, style = MaterialTheme.typography.titleLarge) },
+            text = { TimePicker(state = pickerState) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        vm.updateReminder(
+                            reminderCfg.copy(hour = pickerState.hour, minute = pickerState.minute)
+                        )
+                        showTimePicker = false
+                    },
+                    shape = CircleShape,
+                ) { Text(str.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text(str.cancel) }
+            },
         )
     }
 }
