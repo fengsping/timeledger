@@ -6,4 +6,5 @@
     <string name="notif_text">点开 TimeLedger，记一下今天的工作时长</string>
     <string name="notif_service_title">每日提醒已开启</string>
     <string name="notif_service_text">保持后台运行，到点才能准时提醒</string>
+    <string name="widget_label">TimeLedger 工时</string>
 </resources>
