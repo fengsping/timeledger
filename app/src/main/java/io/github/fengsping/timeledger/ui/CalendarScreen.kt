@@ -107,6 +107,41 @@ fun CalendarScreen(vm: OvertimeViewModel) {
             Text(str.backToToday, style = MaterialTheme.typography.labelLarge)
         }
 
+        // 元旦当天：加一条节日彩带
+        run {
+            val cal = DateUtil.today()
+            if (cal.get(java.util.Calendar.MONTH) == java.util.Calendar.JANUARY &&
+                cal.get(java.util.Calendar.DAY_OF_MONTH) == 1
+            ) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFFFFE7BD),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("🎊", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                str.newYearTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color(0xFF7A4A00),
+                            )
+                            Text(
+                                str.newYearShort,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF9A6B1E),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(14.dp))
 
         // 月度汇总
