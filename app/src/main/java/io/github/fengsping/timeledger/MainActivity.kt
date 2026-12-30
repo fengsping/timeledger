@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +49,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -64,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import io.github.fengsping.timeledger.ui.CalendarScreen
 import io.github.fengsping.timeledger.ui.IconBadge
 import io.github.fengsping.timeledger.ui.SettingsScreen
@@ -125,6 +129,7 @@ fun MainScaffold(vm: OvertimeViewModel) {
             }
             // 每次回到前台重排一次，防止闹钟被系统清掉
             vm.resyncReminder()
+            WidgetUpdater.refresh(context)
         }
     }
 
@@ -132,16 +137,27 @@ fun MainScaffold(vm: OvertimeViewModel) {
         IntroDialog(vm)
     }
 
+    // 左右滑动切换三个页面，底栏与手势双向同步
+    val pagerState = rememberPagerState(initialPage = tab.ordinal) { Tab.entries.size }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pagerState.currentPage) { tab = Tab.entries[pagerState.currentPage] }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { FloatingNavBar(tab) { tab = it } },
+        bottomBar = {
+            FloatingNavBar(tab) { target ->
+                tab = target
+                scope.launch { pagerState.animateScrollToPage(target.ordinal) }
+            }
+        },
     ) { padding ->
-        Box(
-            Modifier
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-        ) {
-            when (tab) {
+                .padding(padding),
+        ) { page ->
+            when (Tab.entries[page]) {
                 Tab.CALENDAR -> CalendarScreen(vm)
                 Tab.STATS -> StatsScreen(vm)
                 Tab.SETTINGS -> SettingsScreen(vm)
