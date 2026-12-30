@@ -103,8 +103,8 @@ class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
             _introLoaded.value = true
             _reminder.value = store.loadReminder()
             Reminder.schedule(appContext, _reminder.value)
-            syncService(_reminder.value.enabled)
             startReminderTimer()
+            syncWidget()
         }
     }
 
@@ -150,18 +150,12 @@ class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
     /** 回到前台时重排一次闹钟（系统或厂商可能清掉已排的提醒） */
     fun resyncReminder() {
         Reminder.schedule(appContext, _reminder.value)
-        syncService(_reminder.value.enabled)
         refreshReminderStatus()
-    }
-
-    private fun syncService(enabled: Boolean) {
-        if (enabled) ReminderService.start(appContext) else ReminderService.stop(appContext)
     }
 
     fun updateReminder(cfg: ReminderConfig) {
         _reminder.value = cfg
         Reminder.schedule(appContext, cfg)
-        syncService(cfg.enabled)
         startReminderTimer()
         viewModelScope.launch { store.saveReminder(cfg) }
     }
@@ -178,6 +172,7 @@ class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
     fun setLang(lang: AppLang) {
         _lang.value = lang
         viewModelScope.launch { store.saveLang(lang) }
+        syncWidget()
     }
 
     fun importRecords(records: List<OvertimeRecord>) {
@@ -291,10 +286,20 @@ class OvertimeViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(cfg: RateConfig) {
         _settings.value = cfg
         viewModelScope.launch { store.saveSettings(cfg) }
+        syncWidget()
+    }
+
+    /** 把桌面组件需要的数字先算好写入缓存，再通知组件重绘 */
+    private fun syncWidget() {
+        runCatching {
+            WidgetCache.write(appContext, _records.value, _settings.value, stringsFor(_lang.value))
+                .also { WidgetUpdater.refresh(appContext) }
+        }
     }
 
     private fun persistRecords() {
         viewModelScope.launch { store.saveRecords(_records.value) }
+        syncWidget()
     }
 
     fun monthSummary(y: Int, m: Int): MonthSummary {
