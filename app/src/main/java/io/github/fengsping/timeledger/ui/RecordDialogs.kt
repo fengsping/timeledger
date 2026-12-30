@@ -39,7 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fengsping.timeledger.DateUtil
@@ -86,17 +88,53 @@ fun DayDetailDialog(
         },
         text = {
             if (records.isEmpty()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        str.noRecords,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                if (iso.endsWith("-01-01")) {
+                    // 元旦：空记录时给一句祝福
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFFFFE7BD),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text("🎊", style = MaterialTheme.typography.headlineMedium)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                str.newYearTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color(0xFF7A4A00),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                str.newYearWish,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF9A6B1E),
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                str.noRecords,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFA98A57),
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            str.noRecords,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             } else {
                 Column(
@@ -281,6 +319,20 @@ fun RecordFormDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (dateIso.endsWith("-01-01")) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFFFFE7BD),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            str.newYearFormTip,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF7A4A00),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
                 if (initial == null) {
                     Text(
                         str.autoTypeHint(str.typeLabel(autoType)),
@@ -335,11 +387,6 @@ fun RecordFormDialog(
                     modifier = Modifier.fillMaxWidth(),
                     colors = dialogFieldColors(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                Text(
-                    str.durationHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = note,
@@ -410,7 +457,7 @@ fun RecordFormDialog(
                         } else {
                             val diff = en - st
                             if (abs(diff - dur) > 6) {
-                                error = str.errMismatch(fmtNum(dur / 60.0), fmtNum(diff / 60.0))
+                                error = str.errMismatch(fmtNum((dur / 60.0)), fmtNum((diff / 60.0)))
                             } else {
                                 onSave(buildRecord(st, en, null))
                             }
