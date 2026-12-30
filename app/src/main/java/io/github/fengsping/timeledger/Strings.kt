@@ -15,7 +15,7 @@ enum class AppLang(val key: String) {
     }
 }
 
-/** 全部界面文案。中英俄各一份实现，UI 通过 LocalStrings 取值。 */
+/** 全部界面文案。中英文各一份实现，UI 通过 LocalStrings 取值。 */
 interface Strings {
     val langKey: String
 
@@ -39,6 +39,7 @@ interface Strings {
     val nextMonth: String
     val backToToday: String
     val monthWorked: String
+    val widgetToday: String
     val estWage: String
     fun monthTitle(y: Int, m: Int): String
     fun hours(h: Double): String
@@ -47,6 +48,10 @@ interface Strings {
     fun prettyDate(iso: String): String
 
     val noRecords: String
+    val newYearTitle: String
+    val newYearWish: String
+    val newYearShort: String
+    val newYearFormTip: String
     val addRecordAction: String
 
     val addRecordTitle: String
@@ -178,6 +183,7 @@ object ZhStrings : Strings {
     override val nextMonth = "下月"
     override val backToToday = "回到今天"
     override val monthWorked = "本月工作"
+    override val widgetToday = "今日"
     override val estWage = "预计工资"
     override fun monthTitle(y: Int, m: Int) = "${y}年${m}月"
     override fun hours(h: Double) = fmtHours(h) + " 小时"
@@ -190,6 +196,10 @@ object ZhStrings : Strings {
     }
 
     override val noRecords = "这一天还没有工作记录"
+    override val newYearTitle = "元旦快乐 🎉"
+    override val newYearWish = "新的一年，从记录第一天开始。\n愿这一年的工时都准时，工资都到账。\n少加点班，多留点时间给自己。\n2027，把每一天都记清楚。"
+    override val newYearShort = "新的一年，从记录第一天开始"
+    override val newYearFormTip = "🎊 元旦快乐，愿这一天轻松一点"
     override val addRecordAction = "＋ 添加记录"
 
     override val addRecordTitle = "添加工作记录"
@@ -321,6 +331,7 @@ object EnStrings : Strings {
     override val nextMonth = "Next month"
     override val backToToday = "Today"
     override val monthWorked = "Worked this month"
+    override val widgetToday = "Today"
     override val estWage = "Est. pay"
     override fun monthTitle(y: Int, m: Int) =
         arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[m - 1] + " " + y
@@ -336,6 +347,10 @@ object EnStrings : Strings {
     }
 
     override val noRecords = "No work records for this day"
+    override val newYearTitle = "Happy New Year 🎉"
+    override val newYearWish = "A new year starts with your first entry.\nMay your hours be logged on time and your pay arrive.\nA little less overtime, a little more time for yourself.\n2027 — let every day be accounted for."
+    override val newYearShort = "A new year starts with your first entry"
+    override val newYearFormTip = "🎊 Happy New Year — take this day easy"
     override val addRecordAction = "＋ Add record"
 
     override val addRecordTitle = "Add work record"
@@ -404,7 +419,7 @@ object EnStrings : Strings {
     override val reminderTest = "Send a test reminder"
     override val reminderTestDone = "Test reminder sent"
     override val reminderTip = "Swiping the app away cancels the alarm. For reliable reminders, lock TimeLedger in the background in system settings."
-    override val reminderBattery = "The system is limiting TimeLedger's background power use, so reminders may be delayed. Allow high background power use in battery settings."
+    override val reminderBattery = "The system is limiting TimeLedger\'s background power use, so reminders may be delayed. Allow high background power use in battery settings."
     override val reminderExactAlarm = "Exact alarms are not allowed for this app, so reminders may be late."
     override val reminderNextLabel = "Next reminder"
     override val reminderLastLabel = "Last fired"
@@ -474,6 +489,7 @@ object RuStrings : Strings {
     override val nextMonth = "Следующий месяц"
     override val backToToday = "Сегодня"
     override val monthWorked = "Отработано за месяц"
+    override val widgetToday = "Сегодня"
     override val estWage = "Ожидаемая оплата"
     override fun monthTitle(y: Int, m: Int) = RU_MONTHS[m - 1] + " " + y
     override fun hours(h: Double) = fmtHours(h) + " ч"
@@ -486,6 +502,10 @@ object RuStrings : Strings {
     }
 
     override val noRecords = "На этот день записей нет"
+    override val newYearTitle = "С Новым годом 🎉"
+    override val newYearWish = "Новый год начинается с первой записи.\nПусть часы считаются вовремя, а оплата приходит.\nМеньше переработок, больше времени для себя.\n2027 — пусть каждый день будет учтён."
+    override val newYearShort = "Новый год начинается с первой записи"
+    override val newYearFormTip = "🎊 С Новым годом — пусть день будет лёгким"
     override val addRecordAction = "＋ Добавить запись"
 
     override val addRecordTitle = "Новая запись"
