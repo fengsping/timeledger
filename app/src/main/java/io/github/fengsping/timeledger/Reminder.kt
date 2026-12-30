@@ -222,7 +222,6 @@ class BootReceiver : BroadcastReceiver() {
                 val cfg = runCatching { runBlocking { OvertimeStore(context).loadReminder() } }
                     .getOrNull() ?: return
                 Reminder.schedule(context, cfg)
-                if (cfg.enabled) ReminderService.start(context)
             }
         }
     }
