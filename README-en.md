@@ -2,6 +2,8 @@
 
 [中文](README.md) · **English**
 
+> 🎊 Happy New Year — let every day of 2027 be on the record.
+
 Track daily work hours in a calendar and estimate salary by hourly rate and multipliers. Local-only Android app built with Kotlin and Jetpack Compose; the only network access is checking for updates.
 
 **Entirely AI-generated code.** Humans only provide requirements, acceptance criteria, and feedback. No line here is hand-written legacy code.
